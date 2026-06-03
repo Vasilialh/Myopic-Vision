@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Myopic Vision - Spatial Distortion Typography</title>
+    <style>
+        :root {
+            --bg-color: #10121c;
+            --panel-bg: rgba(255, 255, 255, 0.06);
+            --text-color: #dcecff;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at 15% 20%, rgba(64, 160, 190, 0.14), transparent 24%),
+                        radial-gradient(circle at 80% 12%, rgba(180, 60, 210, 0.1), transparent 20%),
+                        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.03), transparent 35%),
+                        var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #control-panel {
+            width: 340px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            overflow-y: auto;
+            z-index: 10;
+        }
+
+        h2 {
+            font-size: 16px;
+            margin: 0 0 5px 0;
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-size: 13px;
+            color: #aaa;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        input[type="text"], select {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 12px;
+            border-radius: 6px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+        }
+
+        select option {
+            background: #222;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: #00ffff;
+        }
+
+        .color-pickers {
+            display: flex;
+            gap: 10px;
+        }
+
+        .color-picker-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 35px;
+            border: none;
+            border-radius: 4px;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        #canvas-container {
+            position: relative;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at 45% 35%, rgba(40, 100, 140, 0.14), transparent 18%),
+                        radial-gradient(circle at 65% 10%, rgba(120, 50, 190, 0.1), transparent 16%),
+                        #10121c;
+        }
+
+        #canvas-container::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle at center, rgba(255,255,255,0.02), transparent 28%),
+                        linear-gradient(180deg, rgba(255,255,255,0.02), transparent 40%, rgba(0,0,0,0.25));
+            mix-blend-mode: overlay;
+            opacity: 0.65;
+        }
+
+        canvas {
+            box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+            width: 100%;
+            height: auto;
+            max-width: 100%;
+            max-height: 100%;
+            aspect-ratio: 16 / 9;
+            display: block;
+            border-radius: 14px;
+        }
+
+        #control-panel.collapsed {
+            width: 0;
+            padding: 0;
+            border: none;
+            overflow: hidden;
+        }
+
+        #control-panel.collapsed .control-group,
+        #control-panel.collapsed .section-title,
+        #control-panel.collapsed h2 {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .panel-toggle {
+            align-self: flex-end;
+            padding: 6px 10px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 6px;
+            background: rgba(0,0,0,0.5);
+            color: #fff;
+            cursor: pointer;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        body.panel-collapsed #canvas-container {
+            width: 100vw;
+            padding-left: 0;
+        }
+
+        .section-title {
+            font-size: 12px;
+            color: #00ffff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 10px;
+            border-bottom: 1px solid rgba(0,255,255,0.2);
+            padding-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="control-panel">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <h2 data-i18n="app-title">近视视界</h2>
+            <button id="toggle-panel" class="panel-toggle" data-i18n="button-hide-panel">Hide panel</button>
+        </div>
+        
+        <div class="control-group">
+            <label data-i18n="label-language">Language</label>
+            <select id="language-select">
+                <option value="en">English</option>
+                <option value="zh">中文</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label data-i18n="label-edit-text">Edit text</label>
+            <input type="text" id="text-input" value="THE CENTER OF THE WORLD">
+        </div>
+
+        <div class="section-title" data-i18n="section-layout">Layout & distortion</div>
+        
+        <div class="control-group">
+            <label data-i18n="label-space-mode">Arrangement mode</label>
+            <select id="displace-mode">
+                <option value="wave" data-i18n="mode-wave">Wave</option>
+                <option value="arc" data-i18n="mode-arc">Arc</option>
+                <option value="vortex" data-i18n="mode-vortex">Vortex</option>
+                <option value="normal" data-i18n="mode-normal">Normal</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label><span data-i18n="label-curve">Curve / distortion</span> <span id="val-curve">40</span></label>
+            <input type="range" id="curve-amount" min="-150" max="150" value="40">
+        </div>
+
+        <div class="control-group">
+            <label><span data-i18n="label-freq">Frequency / rotation</span> <span id="val-freq">3</span></label>
+            <input type="range" id="freq-amount" min="1" max="10" step="0.1" value="3">
+        </div>
+
+        <div class="section-title" data-i18n="section-basic">Base controls</div>
+
+        <div class="control-group">
+            <label><span data-i18n="label-font-size">Font size</span> <span id="val-font-size">70</span>px</label>
+            <input type="range" id="font-size" min="30" max="150" value="70">
+        </div>
+
+        <div class="control-group">
+            <label><span data-i18n="label-blur">Blur</span> <span id="val-blur">10</span>px</label>
+            <input type="range" id="blur-amount" min="0" max="60" value="10">
+        </div>
+
+        <div class="control-group">
+            <label><span data-i18n="label-contrast">Contrast</span> <span id="val-contrast">220</span>%</label>
+            <input type="range" id="contrast-amount" min="100" max="500" value="220">
+        </div>
+
+        <div class="control-group">
+            <div class="color-pickers">
+                <div class="color-picker-wrapper">
+                    <label data-i18n="label-text-color">Text color</label>
+                    <input type="color" id="text-color" value="#61f3ff">
+                </div>
+                <div class="color-picker-wrapper">
+                    <label data-i18n="label-bg-color">Background color</label>
+                    <input type="color" id="bg-color-picker" value="#10121c">
+                </div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label data-i18n="label-load-font">Load custom font</label>
+            <input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2" />
+            <div style="font-size:12px;color:#9aa;"><span data-i18n="label-loaded-font">Loaded font:</span> <span id="loaded-font">Default</span></div>
+        </div>
+
+        <div class="control-group">
+            <label data-i18n="label-google-font">Choose Google Font</label>
+            <select id="google-font-select">
+                <option value="" data-i18n="option-google-font">— Select Google Font —</option>
+                <option value="Roboto|Roboto:wght@400;700">Roboto</option>
+                <option value="Montserrat|Montserrat:wght@400;700">Montserrat</option>
+                <option value="Poppins|Poppins:wght@400;700">Poppins</option>
+                <option value="Inter|Inter:wght@400;700">Inter</option>
+                <option value="Noto+Sans|Noto+Sans:wght@400;700">Noto Sans</option>
+            </select>
+            <div style="font-size:12px;color:#9aa;" data-i18n="label-google-hint">Tip: Google Fonts are free for commercial use</div>
+        </div>
+
+        <div class="control-group">
+            <label data-i18n="label-export">Export as PNG</label>
+            <button id="export-png" style="padding:10px 12px;border:none;border-radius:6px;background:#00ffff;color:#000;font-weight:700;cursor:pointer;" data-i18n="button-download">Download PNG</button>
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="font-canvas"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('font-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // 获取DOM元素
+        const textInput = document.getElementById('text-input');
+        const modeInput = document.getElementById('displace-mode');
+        const curveInput = document.getElementById('curve-amount');
+        const freqInput = document.getElementById('freq-amount');
+        const fontSizeInput = document.getElementById('font-size');
+        const blurInput = document.getElementById('blur-amount');
+        const contrastInput = document.getElementById('contrast-amount');
+        const textColorInput = document.getElementById('text-color');
+        const bgColorInput = document.getElementById('bg-color-picker');
+        const fontFileInput = document.getElementById('font-file');
+        const googleFontSelect = document.getElementById('google-font-select');
+        const loadedFontLabel = document.getElementById('loaded-font');
+        const exportPngButton = document.getElementById('export-png');
+        const languageSelect = document.getElementById('language-select');
+        const togglePanelButton = document.getElementById('toggle-panel');
+        const controlPanel = document.getElementById('control-panel');
+
+        loadedFontLabel.dataset.default = 'true';
+
+        // 当前激活的用户字体名（若有）
+        let activeFontName = '';
+
+        const translations = {
+            'app-title': { en: 'Myopic Vision', zh: '近视视界', ja: '近視の世界', ko: '근시 비전' },
+            'label-language': { en: 'Language', zh: '语言', ja: '言語', ko: '언어' },
+            'label-edit-text': { en: 'Edit text', zh: '编辑文本内容', ja: 'テキスト編集', ko: '텍스트 편집' },
+            'section-layout': { en: 'Layout & distortion', zh: '排列与弯曲方案', ja: 'レイアウトと歪み', ko: '배치 및 왜곡' },
+            'label-space-mode': { en: 'Arrangement mode', zh: '空间排列模式', ja: '配置モード', ko: '배열 모드' },
+            'mode-wave': { en: 'Wave', zh: '散光波浪', ja: '波形', ko: '웨이브' },
+            'mode-arc': { en: 'Arc', zh: '弧形环绕', ja: 'アーク', ko: '아크' },
+            'mode-vortex': { en: 'Vortex', zh: '眩晕漩涡', ja: '渦巻き', ko: '보텍스' },
+            'mode-normal': { en: 'Normal', zh: '平行视线', ja: '通常', ko: '정상' },
+            'label-curve': { en: 'Curve / distortion', zh: '弯曲/扭曲强度', ja: '曲線/歪み強度', ko: '곡선/왜곡 강도' },
+            'label-freq': { en: 'Frequency / rotation', zh: '变形频率/旋转', ja: '変形周波数/回転', ko: '변형 빈도/회전' },
+            'section-basic': { en: 'Base controls', zh: '画面基础控制', ja: '基本コントロール', ko: '기본 컨트롤' },
+            'label-font-size': { en: 'Font size', zh: '字号大小', ja: 'フォントサイズ', ko: '폰트 크기' },
+            'label-blur': { en: 'Blur', zh: '近视模糊', ja: 'ブラー', ko: '블러' },
+            'label-contrast': { en: 'Contrast', zh: '光聚集度', ja: 'コントラスト', ko: '명암' },
+            'label-text-color': { en: 'Text color', zh: '字体颜色', ja: '文字色', ko: '텍스트 색상' },
+            'label-bg-color': { en: 'Background color', zh: '背景颜色', ja: '背景色', ko: '배경 색상' },
+            'label-load-font': { en: 'Load custom font', zh: '从本地加载字体文件', ja: 'カスタムフォントを読み込む', ko: '맞춤 글꼴 불러오기' },
+            'label-loaded-font': { en: 'Loaded font:', zh: '已加载字体:', ja: '読み込まれたフォント:', ko: '로드된 글꼴:' },
+            'loaded-font-default': { en: 'Default', zh: '默认', ja: 'デフォルト', ko: '기본' },
+            'option-google-font': { en: '— Select Google Font —', zh: '— 选择 Google Font —', ja: '— Googleフォントを選択 —', ko: '— Google 글꼴 선택 —' },
+            'label-google-font': { en: 'Choose Google Font', zh: '从 Google Fonts 选择字体', ja: 'Google フォントを選択', ko: 'Google 글꼴 선택' },
+            'label-google-hint': { en: 'Tip: Google Fonts are free for commercial use', zh: '提示：Google Fonts 可免费商业使用', ja: 'ヒント：Google Fonts は商用利用無料です', ko: '팁: Google Fonts는 상업적으로 무료로 사용할 수 있습니다' },
+            'label-export': { en: 'Export as PNG', zh: '导出为 PNG', ja: 'PNGとして書き出す', ko: 'PNG로 내보내기' },
+            'button-download': { en: 'Download PNG', zh: '下载 PNG', ja: 'PNGをダウンロード', ko: 'PNG 다운로드' },
+            'button-hide-panel': { en: 'Hide panel', zh: '收起面板', ja: 'パネルを閉じる', ko: '패널 숨기기' },
+            'button-show-panel': { en: 'Show panel', zh: '展开面板', ja: 'パネルを表示', ko: '패널 보이기' }
+        };
+
+        function updateLanguage(lang) {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.dataset.i18n;
+                if (!translations[key]) return;
+                el.textContent = translations[key][lang] || translations[key].en;
+            });
+            document.querySelectorAll('option[data-i18n]').forEach(option => {
+                const key = option.dataset.i18n;
+                if (!translations[key]) return;
+                option.textContent = translations[key][languageSelect.value] || translations[key].en;
+            });
+            if (loadedFontLabel.dataset.default === 'true') {
+                loadedFontLabel.textContent = translations['loaded-font-default'][lang] || translations['loaded-font-default'].en;
+            }
+            document.title = `${translations['app-title'][lang] || translations['app-title'].en} - Spatial Distortion Typography`;
+        }
+
+        function setPanelCollapsed(collapsed) {
+            document.body.classList.toggle('panel-collapsed', collapsed);
+            if (collapsed) {
+                controlPanel.classList.add('collapsed');
+                togglePanelButton.dataset.i18n = 'button-show-panel';
+            } else {
+                controlPanel.classList.remove('collapsed');
+                togglePanelButton.dataset.i18n = 'button-hide-panel';
+            }
+            updateLanguage(languageSelect.value);
+        }
+
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const cssW = 1920;
+            const cssH = 1080;
+            const w = Math.round(cssW * dpr);
+            const h = Math.round(cssH * dpr);
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+                canvas.style.width = '100%';
+                canvas.style.height = 'auto';
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+            return { cssW, cssH };
+        }
+
+        function draw() {
+            const { cssW, cssH } = resizeCanvas();
+
+            // 更新数值显示
+            document.getElementById('val-curve').textContent = curveInput.value;
+            document.getElementById('val-freq').textContent = freqInput.value;
+            document.getElementById('val-font-size').textContent = fontSizeInput.value;
+            document.getElementById('val-blur').textContent = blurInput.value;
+            document.getElementById('val-contrast').textContent = contrastInput.value;
+
+            // 使用 CSS 像素坐标系进行绘制（因为 setTransform 已按 DPR 缩放）
+            ctx.clearRect(0, 0, cssW, cssH);
+            ctx.fillStyle = bgColorInput.value;
+            ctx.fillRect(0, 0, cssW, cssH);
+
+            const vignette = ctx.createRadialGradient(cssW * 0.5, cssH * 0.5, cssW * 0.08, cssW * 0.5, cssH * 0.5, Math.max(cssW, cssH) * 0.8);
+            vignette.addColorStop(0, 'rgba(255,255,255,0)');
+            vignette.addColorStop(0.4, 'rgba(255,255,255,0.02)');
+            vignette.addColorStop(1, 'rgba(0,0,0,0.45)');
+            ctx.fillStyle = vignette;
+            ctx.fillRect(0, 0, cssW, cssH);
+
+            const grainCount = Math.round(cssW * cssH * 0.00005);
+            for (let i = 0; i < grainCount; i++) {
+                ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.02})`;
+                ctx.fillRect(Math.random() * cssW, Math.random() * cssH, 1, 1);
+            }
+
+            const fontSize = parseInt(fontSizeInput.value, 10);
+            const fontFamily = activeFontName ? `"${activeFontName}", "Arial Black", "PingFang SC", sans-serif` : `"Arial Black", "PingFang SC", sans-serif`;
+            ctx.font = `bold ${fontSize}px ${fontFamily}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const text = textInput.value || '';
+            const mode = modeInput.value;
+            const curve = parseFloat(curveInput.value);
+            const freq = parseFloat(freqInput.value);
+            const contrast = Math.max(100, Math.min(500, parseFloat(contrastInput.value)));
+            const baseBlur = Math.max(0, Math.min(60, parseFloat(blurInput.value)));
+            const globalFilter = `contrast(${contrast}%) saturate(1.05)`;
+
+            const centerX = cssW / 2 + cssW * 0.03;
+            const centerY = cssH / 2 + cssH * 0.02;
+
+            const chars = text.split('');
+            const widths = chars.map(c => ctx.measureText(c).width);
+            const letterGap = Math.max(1, fontSize * 0.05);
+            const totalWidth = widths.reduce((a, b) => a + b, 0) + (chars.length - 1) * letterGap;
+
+            const focusSet = new Set();
+            let charIndex = 0;
+            text.split(' ').forEach((word, index) => {
+                if (word.length >= 4 || index === 0 || index === text.split(' ').length - 1) {
+                    for (let j = 0; j < word.length; j++) {
+                        focusSet.add(charIndex + j);
+                    }
+                }
+                charIndex += word.length + 1;
+            });
+
+            let offset = -totalWidth / 2;
+            for (let i = 0; i < chars.length; i++) {
+                const char = chars[i];
+                const w = widths[i];
+                const progress = (offset + w / 2) / Math.max(totalWidth, 1);
+
+                let x = centerX + offset + w / 2;
+                let y = centerY;
+                let rotation = 0;
+
+                if (mode === 'wave') {
+                    y = centerY + Math.sin(progress * freq * Math.PI * 2) * curve;
+                    rotation = Math.cos(progress * freq * Math.PI * 2) * (curve * 0.008);
+                } else if (mode === 'arc') {
+                    const radius = Math.max(120, 420 - Math.abs(curve));
+                    const angle = (offset + w / 2) / radius;
+                    const dir = curve >= 0 ? 1 : -1;
+                    x = centerX + Math.sin(angle) * radius;
+                    y = centerY - (Math.cos(angle) * radius - radius) * dir;
+                    rotation = angle * dir * 0.8;
+                } else if (mode === 'vortex') {
+                    const maxR = Math.min(cssW, cssH) * 0.42;
+                    const r = Math.abs(progress) * maxR;
+                    const angle = progress * freq * 2 + (curve * 0.01);
+                    x = centerX + Math.cos(angle) * r;
+                    y = centerY + Math.sin(angle) * r;
+                    rotation = angle + Math.PI / 2 * (progress >= 0 ? 1 : -1);
+                }
+
+                const jitterX = Math.cos(i * 1.7) * 2.5 + (i % 4 === 0 ? -4 : 0);
+                const jitterY = Math.sin(i * 2.1) * 3.2 + (i % 5 === 0 ? 4 : 0);
+                x += jitterX;
+                y += jitterY;
+
+                const detach = (i % 6 === 0) ? (i % 12 === 0 ? 10 : 5) : 0;
+                x += detach;
+                y += detach * 0.35;
+
+                const isFocus = focusSet.has(i);
+                const charBlur = isFocus ? Math.max(0.6, Math.abs(progress) * 1.1) : 2.5 + Math.abs(progress) * 4.5 + ((i % 3) * 1.4);
+
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(rotation + (isFocus ? 0 : Math.sin(i * 0.65) * 0.03));
+
+                const layers = [
+                    { color: 'rgba(230, 80, 100, 0.32)', dx: -2.8, dy: -2.2 },
+                    { color: 'rgba(80, 140, 255, 0.28)', dx: 2.8, dy: 2.2 },
+                    { color: 'rgba(170, 95, 230, 0.22)', dx: 0, dy: 3.8 }
+                ];
+
+                layers.forEach(layer => {
+                    ctx.fillStyle = layer.color;
+                    ctx.filter = `blur(${baseBlur + charBlur * 0.6}px) ${globalFilter}`;
+                    ctx.fillText(char, layer.dx, layer.dy);
+                });
+
+                ctx.fillStyle = textColorInput.value;
+                ctx.filter = `blur(${baseBlur + charBlur * (isFocus ? 0.45 : 1.0)}px) ${globalFilter}`;
+                ctx.fillText(char, 0, 0);
+                ctx.restore();
+
+                offset += w + letterGap;
+            }
+        }
+
+        // 绑定事件并处理窗口缩放
+        const allControls = [textInput, modeInput, curveInput, freqInput, fontSizeInput, blurInput, contrastInput, textColorInput, bgColorInput];
+        allControls.forEach(ctrl => ctrl.addEventListener('input', () => requestAnimationFrame(draw)));
+        if (languageSelect) {
+            languageSelect.addEventListener('change', () => updateLanguage(languageSelect.value));
+            updateLanguage(languageSelect.value);
+        }
+        if (togglePanelButton) {
+            togglePanelButton.addEventListener('click', () => {
+                setPanelCollapsed(!document.body.classList.contains('panel-collapsed'));
+                requestAnimationFrame(draw);
+            });
+        }
+        document.addEventListener('keydown', (event) => {
+            if (event.key.toLowerCase() === 'c' && document.body.classList.contains('panel-collapsed')) {
+                setPanelCollapsed(false);
+                requestAnimationFrame(draw);
+            }
+        });
+        window.addEventListener('resize', () => requestAnimationFrame(draw));
+
+        function exportCanvasAsPNG() {
+            const link = document.createElement('a');
+            link.download = 'my_design.png';
+            link.href = canvas.toDataURL('image/png');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        if (exportPngButton) {
+            exportPngButton.addEventListener('click', exportCanvasAsPNG);
+        }
+
+        async function loadGoogleFont(apiValue) {
+            if (!apiValue) return;
+            const [displayName, apiFamily] = apiValue.split('|');
+            const prev = document.getElementById('google-font-link');
+            if (prev) prev.remove();
+
+            const href = `https://fonts.googleapis.com/css2?family=${apiFamily}&display=swap`;
+            const link = document.createElement('link');
+            link.id = 'google-font-link';
+            link.rel = 'stylesheet';
+            link.href = href;
+            document.head.appendChild(link);
+
+            const cssFamily = displayName.replace(/\+/g, ' ');
+            activeFontName = cssFamily;
+            loadedFontLabel.textContent = cssFamily;
+
+            try {
+                await document.fonts.load(`1em ${cssFamily}`);
+            } catch (err) {
+                console.warn('Google Font 加载超时或失败', err);
+            }
+            requestAnimationFrame(draw);
+        }
+
+        if (googleFontSelect) {
+            googleFontSelect.addEventListener('change', (e) => {
+                const val = e.target.value;
+                if (!val) {
+                    activeFontName = '';
+                    loadedFontLabel.dataset.default = 'true';
+                    loadedFontLabel.textContent = translations['loaded-font-default'][languageSelect.value] || translations['loaded-font-default'].en;
+                    const prev = document.getElementById('google-font-link');
+                    if (prev) prev.remove();
+                    requestAnimationFrame(draw);
+                    return;
+                }
+                loadGoogleFont(val);
+            });
+        }
+
+        // 处理本地字体文件加载
+        if (fontFileInput) {
+            fontFileInput.addEventListener('change', async (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                try {
+                    const name = file.name.replace(/\.[^/.]+$/, '');
+                    const url = URL.createObjectURL(file);
+                    const font = new FontFace(name, `url(${url})`);
+                    await font.load();
+                    document.fonts.add(font);
+                    activeFontName = name;
+                    loadedFontLabel.dataset.default = 'false';
+                    loadedFontLabel.textContent = name;
+                    // 绘制并在短时间后释放 URL
+                    requestAnimationFrame(draw);
+                    setTimeout(() => URL.revokeObjectURL(url), 2000);
+                } catch (err) {
+                    console.error('加载字体失败', err);
+                }
+            });
+        }
+
+        // 首次初始化
+        requestAnimationFrame(draw);
+    </script>
+</body>
+</html>
